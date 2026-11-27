@@ -254,14 +254,15 @@ export function useChat<Extra extends object = object>(config: ChatConfig) {
   const channelRef = useRef<Channel | null>(null);
   const lastTypingSent = useRef(0);
 
-  // First load, then poll (every 4 s, or a slow safety sync while live). Also catch up as soon as
-  // the tab returns or the network comes back.
+  // First load, then poll (every 4 s, or a slow safety sync while live) while the tab is in front.
+  // Also catch up as soon as the tab returns or the network comes back. A background tab doesn't poll:
+  // it would keep the database awake for as long as the chat stays open.
   useEffect(() => {
     void sync();
     const tick = () => {
       if (!running.current) void sync();
     };
-    const timer = window.setInterval(tick, connection === "live" ? LIVE_SYNC_MS : POLL_MS);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && tick(), connection === "live" ? LIVE_SYNC_MS : POLL_MS);
     const onVisible = () => document.visibilityState === "visible" && tick();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", tick);

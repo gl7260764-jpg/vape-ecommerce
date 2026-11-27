@@ -98,7 +98,9 @@ export function ChatLauncher() {
   useEffect(() => {
     const load = () => void fetchStatus().then((next) => next && setStatus(next));
     load();
-    const timer = window.setInterval(load, STATUS_MS);
+    // Only while the tab is in front (it checks again the moment the tab comes back): a background tab
+    // checking every 30 s would keep the database awake for as long as it stays open.
+    const timer = window.setInterval(() => document.visibilityState === "visible" && load(), STATUS_MS);
     const onVisible = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVisible);
     return () => {

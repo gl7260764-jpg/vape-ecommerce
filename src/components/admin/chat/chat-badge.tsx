@@ -68,7 +68,10 @@ export function ChatWatcher() {
   useEffect(() => {
     const { load } = useAdminChat.getState();
     void load();
-    const timer = window.setInterval(() => void useAdminChat.getState().load(), INBOX_MS);
+    // Only while the tab is in front. A background tab still hears new messages through Pusher (below), and a
+    // timer there would keep the database awake for as long as the tab stays open (Neon's free plan ran out
+    // of compute hours this way in Nov 2026).
+    const timer = window.setInterval(() => document.visibilityState === "visible" && void useAdminChat.getState().load(), INBOX_MS);
     const onVisible = () => document.visibilityState === "visible" && void useAdminChat.getState().load();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
