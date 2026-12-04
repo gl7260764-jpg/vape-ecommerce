@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin/auth";
 import { fail, ok, toActionError, type ActionResult } from "@/lib/admin/result";
-import { refreshCatalog } from "@/lib/admin/revalidate";
+import { refreshCatalog, refreshProducts } from "@/lib/admin/revalidate";
 import { productErrors, productSchema, type ProductData, type ProductInput } from "@/lib/admin/schemas/product";
 import type { DeleteOutcome } from "@/components/admin/ui/confirm-delete";
 import type { Prisma } from "@/generated/prisma/client";
@@ -87,7 +87,7 @@ export async function createProduct(input: ProductInput): Promise<ActionResult<{
       return product;
     });
 
-    refreshCatalog(created.slug);
+    refreshProducts(created.slug);
     return ok(created);
   } catch (error) {
     return toActionError(error);
@@ -103,7 +103,7 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Ac
 
     const current = await prisma.product.findUnique({
       where: { id },
-      select: { slug: true, publishedAt: true, reviewNotes: true, categories: { select: { categoryId: true, position: true } } },
+      select: { slug: true, status: true, publishedAt: true, reviewNotes: true, categories: { select: { categoryId: true, position: true } } },
     });
     if (!current) return fail("This product was deleted. Go back to the product list.");
     const refErrors = await checkReferences(p);
@@ -128,7 +128,10 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Ac
       return product;
     });
 
-    refreshCatalog(current.slug, updated.slug);
+    /* A new address or a change of status can leave links to this product on other pages pointing nowhere,
+       so those refresh the whole store; any other edit only this product and the listings. */
+    if (updated.slug !== current.slug || p.status !== current.status) refreshCatalog(current.slug, updated.slug);
+    else refreshProducts(updated.slug);
     return ok(updated);
   } catch (error) {
     return toActionError(error);

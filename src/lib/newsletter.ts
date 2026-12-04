@@ -58,11 +58,17 @@ export type NewsletterSettingsValues = {
 // (intrusive interstitials) and annoys shoppers.
 export const NEWSLETTER_DEFAULTS: NewsletterSettingsValues = { popupEnabled: true, firstDelaySeconds: 8, repeatEverySeconds: 86_400, maxShows: 2, installOffersEnabled: true };
 
-/** The pop-up's settings for every store page. Cached; saving them expires the "newsletter" tag. */
+/**
+ * The pop-up's settings for every store page. Saving them expires the "newsletter" tag, so the cache can live
+ * for days. It must NOT be short: the store layout renders this on all ~1,600 pages, and a page refreshes as
+ * often as the shortest-lived cache on it. At "minutes" every page rebuilt 60 seconds after the last build,
+ * so nearly every crawler hit re-rendered a page (~1.2 s CPU each): the largest share of the project's Vercel CPU
+ * in early December 2026.
+ */
 export async function getNewsletterSettings(): Promise<NewsletterSettingsValues> {
   "use cache";
   cacheTag("newsletter");
-  cacheLife("minutes");
+  cacheLife("days");
   const row = await prisma.newsletterSettings.findUnique({
     where: { id: "newsletter" },
     select: { popupEnabled: true, firstDelaySeconds: true, repeatEverySeconds: true, maxShows: true, installOffersEnabled: true },

@@ -6,11 +6,14 @@ import type { CartLineInput } from "@/lib/checkout";
 
 export type ShippingOption = { code: string; name: string; description: string | null; price: number };
 
-/** Active delivery options. Tagged "shipping" so the admin dashboard can revalidateTag("shipping") after edits. */
+/**
+ * Active delivery options. Saving them in the admin expires the "shipping" tag (refreshShipping), so this can
+ * live for days; a short life only makes the pages that show it rebuild more often.
+ */
 export async function getShippingMethods(): Promise<ShippingOption[]> {
   "use cache";
   cacheTag("shipping");
-  cacheLife("minutes");
+  cacheLife("days");
   const rows = await prisma.shippingMethod.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } });
   return rows.map((m) => ({ code: m.code, name: m.name, description: m.description, price: m.priceCents / 100 }));
 }

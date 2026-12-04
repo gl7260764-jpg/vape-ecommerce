@@ -70,13 +70,27 @@ async function inCategory(slug: string, take: number) {
 }
 
 /**
- * Everything the homepage shows, read from Postgres. Cached and tagged "catalog",
- * so a product edit can call revalidateTag("catalog") instead of waiting out the hour.
+ * The header search's "popular picks", on every store page. Kept apart from getHomeCatalog on purpose: it is
+ * tagged only "catalog", not "listings", so saving a product doesn't mark all ~1,600 store pages stale through
+ * the layout. A product edit reaches these sixteen cards within a day (cacheLife "days"); a delete, archive,
+ * unpublish or slug change refreshes them at once (refreshCatalog in src/lib/admin/revalidate.ts).
+ */
+export async function getHeaderPicks() {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("days");
+  const [iget, hqd] = await Promise.all([inCategory("iget-bar-australia", 8), inCategory("hqd-cuvie-slick-20000", 8)]);
+  return [...iget, ...hqd];
+}
+
+/**
+ * Everything the homepage shows, read from Postgres. Tagged "catalog" and "listings", so saving a product
+ * refreshes it at once (src/lib/admin/revalidate.ts); otherwise it rebuilds once a day.
  */
 export async function getHomeCatalog() {
   "use cache";
-  cacheTag("catalog");
-  cacheLife("hours");
+  cacheTag("catalog", "listings");
+  cacheLife("days");
 
   const [iget, hqd, categoryRows] = await Promise.all([
     inCategory("iget-bar-australia", 8),
@@ -149,8 +163,8 @@ export type Facet = { value: string; label?: string; count: number };
  */
 export async function listProducts(scope: ListingScope, filters: Filters) {
   "use cache";
-  cacheTag("catalog");
-  cacheLife("hours");
+  cacheTag("catalog", "listings");
+  cacheLife("days");
 
   const base = scopeWhere(scope);
   const where: Prisma.ProductWhereInput = { AND: [base, ...filterWhere(filters)] };
@@ -203,8 +217,8 @@ export type Listing = Awaited<ReturnType<typeof listProducts>>;
 
 export async function getCategory(slug: string) {
   "use cache";
-  cacheTag("catalog");
-  cacheLife("hours");
+  cacheTag("catalog", "listings");
+  cacheLife("days");
 
   const c = await prisma.category.findUnique({
     where: { slug },
@@ -236,8 +250,8 @@ export async function getCategory(slug: string) {
 
 export async function getBrand(slug: string) {
   "use cache";
-  cacheTag("catalog");
-  cacheLife("hours");
+  cacheTag("catalog", "listings");
+  cacheLife("days");
 
   const b = await prisma.brand.findUnique({
     where: { slug },
@@ -271,8 +285,8 @@ export async function getBrand(slug: string) {
 /** Every visible category with its live product count (sub-categories included), grouped by kind. */
 export async function getCategories() {
   "use cache";
-  cacheTag("catalog");
-  cacheLife("hours");
+  cacheTag("catalog", "listings");
+  cacheLife("days");
 
   const rows = await prisma.category.findMany({
     where: { isVisible: true },
@@ -295,8 +309,8 @@ export async function getCategories() {
 /** Every brand with live products, biggest first, each with a cover photo. */
 export async function getBrands() {
   "use cache";
-  cacheTag("catalog");
-  cacheLife("hours");
+  cacheTag("catalog", "listings");
+  cacheLife("days");
 
   const rows = await prisma.brand.findMany({
     select: {
@@ -325,7 +339,7 @@ export async function getProduct(address: string) {
   "use cache";
   const slug = storedSlug(address); // the page gets "16″-…"; WooCommerce stored "16%e2%80%b3-…"
   cacheTag("catalog", `product:${slug}`);
-  cacheLife("hours");
+  cacheLife("days");
 
   const p = await prisma.product.findUnique({
     where: { slug },
@@ -398,8 +412,8 @@ export const allBrandSlugs = () => prisma.brand.findMany({ where: { products: { 
 /** Every public product, category and brand page with when it last changed, for sitemap.xml. */
 export async function sitemapCatalog() {
   "use cache";
-  cacheTag("catalog");
-  cacheLife("hours");
+  cacheTag("catalog", "listings");
+  cacheLife("days");
   const select = { slug: true, updatedAt: true } as const;
   const [products, categories, brands] = await Promise.all([
     prisma.product.findMany({ where: live, select, orderBy: { slug: "asc" } }),
@@ -417,8 +431,8 @@ export async function sitemapCatalog() {
  */
 export async function blogProductCards(slugs: string[]): Promise<Product[]> {
   "use cache";
-  cacheTag("catalog");
-  cacheLife("hours");
+  cacheTag("catalog", "listings");
+  cacheLife("days");
   const rows = await prisma.product.findMany({
     where: { ...live, slug: { in: slugs }, images: { some: { key: { not: null } } } },
     select: { ...cardSelect, nicotineMg: true, brand: { select: { slug: true } } },

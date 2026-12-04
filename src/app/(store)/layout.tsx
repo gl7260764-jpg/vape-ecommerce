@@ -8,14 +8,15 @@ import { AgeGate } from "@/components/site/age-gate";
 import { CartSheet } from "@/components/site/cart-sheet";
 import { Header } from "@/components/site/header";
 import { Footer } from "@/components/site/footer";
-import { getHomeCatalog } from "@/lib/catalog-queries";
+import { getHeaderPicks } from "@/lib/catalog-queries";
 import { getNewsletterSettings } from "@/lib/newsletter";
 
 // Shared chrome for every storefront page: header (with popular picks for search), footer,
 // cart drawer, age gate, film grain, smooth scrolling, visitor analytics, the order chat and the newsletter pop-up.
 // The admin gets none of these.
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const { featured } = await getHomeCatalog();
+  // Not getHomeCatalog: that refreshes on every product save, and this layout is on every store page.
+  const featured = await getHeaderPicks();
   return (
     <SmoothScroll>
       <div className="grain">
