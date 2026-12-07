@@ -31,7 +31,7 @@ export function refreshCatalog(...productSlugs: (string | null | undefined)[]) {
 
 /**
  * A product's own page plus the listings it shows up in — the common case, a product added or edited in place.
- * Other products' pages (their "related" row, the header picks) catch up within a day: rebuilding every page in
+ * Other products' pages (their "related" row, the header picks) catch up within a week: rebuilding every page in
  * the store on each save was a large part of the Vercel CPU bill.
  */
 export function refreshProducts(...productSlugs: (string | null | undefined)[]) {

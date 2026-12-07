@@ -13,7 +13,7 @@ export type ShippingOption = { code: string; name: string; description: string |
 export async function getShippingMethods(): Promise<ShippingOption[]> {
   "use cache";
   cacheTag("shipping");
-  cacheLife("days");
+  cacheLife("weeks");
   const rows = await prisma.shippingMethod.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } });
   return rows.map((m) => ({ code: m.code, name: m.name, description: m.description, price: m.priceCents / 100 }));
 }

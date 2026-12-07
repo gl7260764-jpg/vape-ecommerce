@@ -96,18 +96,25 @@ export function ChatLauncher() {
   }, []);
 
   useEffect(() => {
+    void fetchStatus().then((next) => next && setStatus(next));
+  }, []);
+
+  useEffect(() => {
     const load = () => void fetchStatus().then((next) => next && setStatus(next));
-    load();
-    // Only while the tab is in front (it checks again the moment the tab comes back): a background tab
-    // checking every 30 s would keep the database awake for as long as it stays open.
-    const timer = window.setInterval(() => document.visibilityState === "visible" && load(), STATUS_MS);
+    // Checks again the moment the tab comes back to the front.
     const onVisible = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVisible);
+    // The 30 s poll only once this device has a chat, and only while the tab is in front. Without a chat
+    // nothing changes unless the visitor acts here (starting one, signing in, ordering), and each of those
+    // checks at once on its own. Polling every visitor was a server call per open page every 30 s.
+    const timer = has
+      ? window.setInterval(() => document.visibilityState === "visible" && load(), STATUS_MS)
+      : undefined;
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [has]);
 
   // Signing in or out on this device: check again now rather than at the next poll.
   useEffect(() => {

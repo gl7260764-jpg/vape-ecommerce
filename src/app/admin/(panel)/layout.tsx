@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { prefetch } from "next/cache";
 import { Suspense } from "react";
 import { AdminSidebar } from "@/components/admin/shell/sidebar";
 import { ShellSkeleton } from "@/components/admin/ui/skeletons";
@@ -13,6 +14,12 @@ const ALL_PERMISSIONS: Permission[] = ["catalog:write", "catalog:delete", "order
 
 /** Authoritative page guard. Each loader and action still checks again (see ADMIN-BLUEPRINT.md). */
 async function GuardedShell({ children }: { children: React.ReactNode }) {
+  // Keeps the sign-in check, and every admin page below it, out of the App Shell. Every <Link> on screen
+  // prefetches that shell — fifteen in the sidebar, one per row on the product list — and a cookie read in it
+  // made each one a server render with a session lookup, just for being visible: the admin's CPU went on
+  // pages nobody opened. Below this line the shell is the skeleton, served from static output; the check
+  // and the page still run, in full, when a link is actually followed.
+  await prefetch();
   const admin = await requireAdminPage();
   const permissions = ALL_PERMISSIONS.filter((p) => can(admin.role, p));
   return (

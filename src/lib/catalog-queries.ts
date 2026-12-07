@@ -69,28 +69,36 @@ async function inCategory(slug: string, take: number) {
   return links.map((link) => toCard(link.product));
 }
 
+/*
+ * Every storefront read here is cached for "weeks", and each page rebuilds no more often than its shortest cache.
+ * Nothing on these pages changes by the clock: an admin save expires exactly what it touched, at once
+ * (src/lib/admin/revalidate.ts). The time limit only catches what a save doesn't reach, and each rebuild costs
+ * about a second of server CPU: with "days", search engines crawling ~1,600 pages rebuilt most of them daily,
+ * which was the largest share of the Vercel free plan's 4 CPU-hours a month.
+ */
+
 /**
  * The header search's "popular picks", on every store page. Kept apart from getHomeCatalog on purpose: it is
  * tagged only "catalog", not "listings", so saving a product doesn't mark all ~1,600 store pages stale through
- * the layout. A product edit reaches these sixteen cards within a day (cacheLife "days"); a delete, archive,
+ * the layout. A product edit reaches these sixteen cards within a week (cacheLife "weeks"); a delete, archive,
  * unpublish or slug change refreshes them at once (refreshCatalog in src/lib/admin/revalidate.ts).
  */
 export async function getHeaderPicks() {
   "use cache";
   cacheTag("catalog");
-  cacheLife("days");
+  cacheLife("weeks");
   const [iget, hqd] = await Promise.all([inCategory("iget-bar-australia", 8), inCategory("hqd-cuvie-slick-20000", 8)]);
   return [...iget, ...hqd];
 }
 
 /**
  * Everything the homepage shows, read from Postgres. Tagged "catalog" and "listings", so saving a product
- * refreshes it at once (src/lib/admin/revalidate.ts); otherwise it rebuilds once a day.
+ * refreshes it at once (src/lib/admin/revalidate.ts); otherwise it rebuilds once a week.
  */
 export async function getHomeCatalog() {
   "use cache";
   cacheTag("catalog", "listings");
-  cacheLife("days");
+  cacheLife("weeks");
 
   const [iget, hqd, categoryRows] = await Promise.all([
     inCategory("iget-bar-australia", 8),
@@ -164,7 +172,7 @@ export type Facet = { value: string; label?: string; count: number };
 export async function listProducts(scope: ListingScope, filters: Filters) {
   "use cache";
   cacheTag("catalog", "listings");
-  cacheLife("days");
+  cacheLife("weeks");
 
   const base = scopeWhere(scope);
   const where: Prisma.ProductWhereInput = { AND: [base, ...filterWhere(filters)] };
@@ -218,7 +226,7 @@ export type Listing = Awaited<ReturnType<typeof listProducts>>;
 export async function getCategory(slug: string) {
   "use cache";
   cacheTag("catalog", "listings");
-  cacheLife("days");
+  cacheLife("weeks");
 
   const c = await prisma.category.findUnique({
     where: { slug },
@@ -251,7 +259,7 @@ export async function getCategory(slug: string) {
 export async function getBrand(slug: string) {
   "use cache";
   cacheTag("catalog", "listings");
-  cacheLife("days");
+  cacheLife("weeks");
 
   const b = await prisma.brand.findUnique({
     where: { slug },
@@ -286,7 +294,7 @@ export async function getBrand(slug: string) {
 export async function getCategories() {
   "use cache";
   cacheTag("catalog", "listings");
-  cacheLife("days");
+  cacheLife("weeks");
 
   const rows = await prisma.category.findMany({
     where: { isVisible: true },
@@ -310,7 +318,7 @@ export async function getCategories() {
 export async function getBrands() {
   "use cache";
   cacheTag("catalog", "listings");
-  cacheLife("days");
+  cacheLife("weeks");
 
   const rows = await prisma.brand.findMany({
     select: {
@@ -339,7 +347,7 @@ export async function getProduct(address: string) {
   "use cache";
   const slug = storedSlug(address); // the page gets "16″-…"; WooCommerce stored "16%e2%80%b3-…"
   cacheTag("catalog", `product:${slug}`);
-  cacheLife("days");
+  cacheLife("weeks");
 
   const p = await prisma.product.findUnique({
     where: { slug },
@@ -413,7 +421,7 @@ export const allBrandSlugs = () => prisma.brand.findMany({ where: { products: { 
 export async function sitemapCatalog() {
   "use cache";
   cacheTag("catalog", "listings");
-  cacheLife("days");
+  cacheLife("weeks");
   const select = { slug: true, updatedAt: true } as const;
   const [products, categories, brands] = await Promise.all([
     prisma.product.findMany({ where: live, select, orderBy: { slug: "asc" } }),
@@ -432,7 +440,7 @@ export async function sitemapCatalog() {
 export async function blogProductCards(slugs: string[]): Promise<Product[]> {
   "use cache";
   cacheTag("catalog", "listings");
-  cacheLife("days");
+  cacheLife("weeks");
   const rows = await prisma.product.findMany({
     where: { ...live, slug: { in: slugs }, images: { some: { key: { not: null } } } },
     select: { ...cardSelect, nicotineMg: true, brand: { select: { slug: true } } },

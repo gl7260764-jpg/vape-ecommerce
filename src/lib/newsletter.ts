@@ -68,7 +68,7 @@ export const NEWSLETTER_DEFAULTS: NewsletterSettingsValues = { popupEnabled: tru
 export async function getNewsletterSettings(): Promise<NewsletterSettingsValues> {
   "use cache";
   cacheTag("newsletter");
-  cacheLife("days");
+  cacheLife("weeks");
   const row = await prisma.newsletterSettings.findUnique({
     where: { id: "newsletter" },
     select: { popupEnabled: true, firstDelaySeconds: true, repeatEverySeconds: true, maxShows: true, installOffersEnabled: true },
